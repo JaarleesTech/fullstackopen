@@ -1,5 +1,6 @@
+
 const assert = require('node:assert')
-const { test, after, beforeEach } = require('node:test')
+const { test, after, beforeEach, describe } = require('node:test')
 const mongoose = require('mongoose')
 const supertest = require('supertest')
 const app = require('../app')
@@ -22,83 +23,121 @@ const initialBlogs = [
   },
 ]
 
-beforeEach(async () => {
-  await Blog.deleteMany({})
-  await Blog.insertMany(initialBlogs)
-})
+describe('when there are initially some blogs saved', () => {
+  beforeEach(async () => {
+    await Blog.deleteMany({})
+    await Blog.insertMany(initialBlogs)
+  })
 
-test('blogs are returned as json', async () => {
-  await api
-    .get('/api/blogs')
-    .expect(200)
-    .expect('Content-Type', /application\/json/)
-})
+  describe('viewing blogs', () => {
+    test('blogs are returned as json', async () => {
+      await api
+        .get('/api/blogs')
+        .expect(200)
+        .expect('Content-Type', /application\/json/)
+    })
 
-test('all blogs are returned', async () => {
-  const response = await api.get('/api/blogs')
+    test('all blogs are returned', async () => {
+      const response = await api.get('/api/blogs')
 
-  assert.strictEqual(response.body.length, initialBlogs.length)
-})
+      assert.strictEqual(response.body.length, initialBlogs.length)
+    })
 
-test('blogs have an id property', async () => {
-  const response = await api.get('/api/blogs')
+    test('blogs have an id property', async () => {
+      const response = await api.get('/api/blogs')
 
-  assert(response.body[0].id)
-})
+      assert(response.body[0].id)
+    })
+  })
 
-test('a valid blog can be added', async () => {
-  const newBlog = {
-    title: 'Understanding Async/Await',
-    author: 'Mohamed Jama',
-    url: 'https://example.com/async-await',
-    likes: 8,
-  }
+  describe('addition of a new blog', () => {
+    test('a valid blog can be added', async () => {
+      const newBlog = {
+        title: 'Understanding Async/Await',
+        author: 'Mohamed Jama',
+        url: 'https://example.com/async-await',
+        likes: 8,
+      }
 
-  await api
-    .post('/api/blogs')
-    .send(newBlog)
-    .expect(201)
-    .expect('Content-Type', /application\/json/)
+      await api
+        .post('/api/blogs')
+        .send(newBlog)
+        .expect(201)
+        .expect('Content-Type', /application\/json/)
 
-  const response = await api.get('/api/blogs')
+      const response = await api.get('/api/blogs')
 
-  assert.strictEqual(response.body.length, initialBlogs.length + 1)
+      assert.strictEqual(response.body.length, initialBlogs.length + 1)
 
-  const titles = response.body.map(blog => blog.title)
-  assert(titles.includes('Understanding Async/Await'))
-})
+      const titles = response.body.map(blog => blog.title)
+      assert(titles.includes('Understanding Async/Await'))
+    })
 
-test('if likes is missing, it defaults to 0', async () => {
-  const newBlog = {
-    title: 'Understanding Node.js',
-    author: 'Test Author',
-    url: 'https://example.com/nodejs',
-  }
+    test('if likes is missing, it defaults to 0', async () => {
+      const newBlog = {
+        title: 'Understanding Node.js',
+        author: 'Test Author',
+        url: 'https://example.com/nodejs',
+      }
 
-  const response = await api
-    .post('/api/blogs')
-    .send(newBlog)
-    .expect(201)
-    .expect('Content-Type', /application\/json/)
+      const response = await api
+        .post('/api/blogs')
+        .send(newBlog)
+        .expect(201)
+        .expect('Content-Type', /application\/json/)
 
-  assert.strictEqual(response.body.likes, 0)
-})
+      assert.strictEqual(response.body.likes, 0)
+    })
+  })
 
-test('a blog can be deleted', async () => {
-  const blogsAtStart = await Blog.find({})
-  const blogToDelete = blogsAtStart[0]
+  describe('deletion of a blog', () => {
+    test('a blog can be deleted', async () => {
+      const blogsAtStart = await Blog.find({})
+      const blogToDelete = blogsAtStart[0]
 
-  await api
-    .delete(`/api/blogs/${blogToDelete.id}`)
-    .expect(204)
+      await api
+        .delete(`/api/blogs/${blogToDelete.id}`)
+        .expect(204)
 
-  const blogsAtEnd = await Blog.find({})
+      const blogsAtEnd = await Blog.find({})
 
-  assert.strictEqual(blogsAtEnd.length, blogsAtStart.length - 1)
+      assert.strictEqual(
+        blogsAtEnd.length,
+        blogsAtStart.length - 1
+      )
 
-  const titles = blogsAtEnd.map(blog => blog.title)
+      const titles = blogsAtEnd.map(blog => blog.title)
 
-  assert(!titles.includes(blogToDelete.title))
+      assert(!titles.includes(blogToDelete.title))
+    })
+  })
+
+  describe('updating a blog', () => {
+   test('succeeds with a valid id and updates the blog', async () => {
+    const blogsAtStart = await Blog.find({})
+    const blogToUpdate = blogsAtStart[0]
+
+    const updatedBlog = {
+      title: blogToUpdate.title,
+      author: blogToUpdate.author,
+      url: blogToUpdate.url,
+      likes: 25,
+    }
+
+    const response = await api
+      .put(`/api/blogs/${blogToUpdate.id}`)
+      .send(updatedBlog)
+      .expect(200)
+      .expect('Content-Type', /application\/json/)
+
+    assert.strictEqual(response.body.id, blogToUpdate.id)
+    assert.strictEqual(response.body.likes, 25)
+
+    const blogInDatabase = await Blog.findById(blogToUpdate.id)
+
+    assert.strictEqual(blogInDatabase.likes, 25)
+   })
+ })
 })
 
 after(async () => {
