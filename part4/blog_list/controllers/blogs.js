@@ -1,24 +1,49 @@
 
 const blogsRouter = require('express').Router()
 const Blog = require('../models/blog')
+const User = require('../models/user')
 
 blogsRouter.get('/', async (request, response, next) => {
   try {
-    const blogs = await Blog.find({})
+    const blogs = await Blog.find({}).populate('user', {
+      username: 1,
+      name: 1,
+    })
     response.json(blogs)
   } catch (error) {
     next(error)
   }
 })
 
-blogsRouter.post('/', (request, response, next) => {
-  const blog = new Blog(request.body)
+blogsRouter.post('/', async (request, response, next) => {
+  try {
+    const { title, author, url, likes, userId } = request.body
 
-  blog.save()
-    .then(savedBlog => {
-      response.status(201).json(savedBlog)
+    const user = await User.findById(userId)
+
+    if (!user) {
+      return response.status(400).json({
+        error: 'user not found',
+      })
+    }
+
+    const blog = new Blog({
+      title,
+      author,
+      url,
+      likes,
+      user: user._id,
     })
-    .catch(error => next(error))
+
+    const savedBlog = await blog.save()
+
+    user.blogs = user.blogs.concat(savedBlog._id)
+    await user.save()
+
+    response.status(201).json(savedBlog)
+  } catch (error) {
+    next(error)
+  }
 })
 
 blogsRouter.delete('/:id', async (request, response, next) => {

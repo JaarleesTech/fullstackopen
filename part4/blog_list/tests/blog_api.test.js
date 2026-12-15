@@ -5,6 +5,7 @@ const mongoose = require('mongoose')
 const supertest = require('supertest')
 const app = require('../app')
 const Blog = require('../models/blog')
+const User = require('../models/user')
 
 const api = supertest(app)
 
@@ -24,8 +25,18 @@ const initialBlogs = [
 ]
 
 describe('when there are initially some blogs saved', () => {
+  let testUser
+
   beforeEach(async () => {
     await Blog.deleteMany({})
+    await User.deleteMany({})
+
+    testUser = await User.create({
+      username: 'testuser',
+      name: 'Test User',
+      passwordHash: 'hashedpassword',
+    })
+
     await Blog.insertMany(initialBlogs)
   })
 
@@ -57,6 +68,7 @@ describe('when there are initially some blogs saved', () => {
         author: 'Mohamed Jama',
         url: 'https://example.com/async-await',
         likes: 8,
+        userId: testUser.id,
       }
 
       await api
@@ -78,6 +90,7 @@ describe('when there are initially some blogs saved', () => {
         title: 'Understanding Node.js',
         author: 'Test Author',
         url: 'https://example.com/nodejs',
+        userId: testUser.id,
       }
 
       const response = await api
